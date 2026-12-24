@@ -12,7 +12,13 @@
     </div>
     <div class="col-lg-9">
         <div class="card mb-4">
-            <div class="card-header"><h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>Ownership Verification</h5></div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>Ownership Verification</h5>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('download_certificate', doc_id=doc_id, fmt='pdf') }}" class="btn btn-sm btn-primary">PDF Certificate</a>
+                    <a href="{{ url_for('download_certificate', doc_id=doc_id, fmt='json') }}" class="btn btn-sm btn-secondary">JSON Proof</a>
+                </div>
+            </div>
             <div class="card-body">
                 <div class="row g-4">
                     <div class="col-md-6">
@@ -23,6 +29,7 @@
                             <div style="display:flex;justify-content:space-between;"><span style="font-size:0.78rem;color:var(--text-muted);">Status</span><span class="badge badge-{{ document.status }}">{{ document.status|title }}</span></div>
                             <div style="display:flex;justify-content:space-between;"><span style="font-size:0.78rem;color:var(--text-muted);">Created</span><span style="font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-secondary);">{{ document.created_at[:10] }}</span></div>
                             <div style="display:flex;justify-content:space-between;"><span style="font-size:0.78rem;color:var(--text-muted);">ECDSA Integrity</span>{% if verification.cryptographically_verified %}<span class="badge badge-approved">Cryptographically Verified</span>{% else %}<span class="badge badge-submitted">Unverified / Legacy</span>{% endif %}</div>
+                            <div style="display:flex;justify-content:space-between;"><span style="font-size:0.78rem;color:var(--text-muted);">Ledger Hash-Chain</span><span class="badge {% if verification.audit_chain.valid and verification.ownership_chain.valid %}badge-approved{% else %}badge-rejected{% endif %}">{{ 'Valid' if (verification.audit_chain.valid and verification.ownership_chain.valid) else 'Broken' }}</span></div>
                             {% if document.status == 'approved' %}
                             <div style="display:flex;justify-content:space-between;"><span style="font-size:0.78rem;color:var(--text-muted);">Approval Signature</span><span style="font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--text-secondary);">{{ verification.approval_status|title }}</span></div>
                             {% endif %}

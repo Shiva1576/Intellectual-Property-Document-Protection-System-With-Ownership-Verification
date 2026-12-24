@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Public Ownership Verification — IP Protection System{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="hero-section mb-4">
+            <div class="hero-badge">Public Verification Portal</div>
+            <h1>Verify IP Registration &amp; Ownership</h1>
+            <p>Look up any registered patent by Registration Number or verify an exact file's SHA-256 digest against the cryptographic ledger.</p>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h5>Verify by Registration Number or File Hash</h5></div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" action="{{ url_for('public_verify') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label">Registration Number</label>
+                            <input type="text" class="form-control" name="registration_number" value="{{ reg_number or '' }}" placeholder="e.g. PAT-20261224-0001">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Or Upload Document to Check SHA-256</label>
+                            <input type="file" class="form-control" name="file">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">Verify</button>
+                        </div>
+                    </div>
+                </form>
+                {% if computed_hash %}
+                <div class="mt-3" style="font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--text-muted);">
+                    Computed SHA-256: <span style="color:var(--text-primary);">{{ computed_hash }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if searched %}
+            {% if results %}
+                {% for item in results %}
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5>{{ item.document.title }} ({{ item.document.registration_number or 'Unregistered' }})</h5>
+                        {% if item.verification.cryptographically_verified %}
+                        <span class="badge badge-approved">Cryptographically Verified</span>
+                        {% else %}
+                        <span class="badge badge-submitted">Partial / Unverified</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4"><strong>Type:</strong> {{ item.document.document_type }} (v{{ item.document.version or 1 }})</div>
+                            <div class="col-md-4"><strong>Status:</strong> <span class="badge badge-{{ item.document.status }}">{{ item.document.status|title }}</span></div>
+                            <div class="col-md-4"><strong>Current Owner:</strong> {{ item.owner.full_name ~ ' (' ~ item.owner.username ~ ')' if item.owner else 'Unclaimed' }}</div>
+                        </div>
+                        <p class="mb-3" style="font-size:0.85rem;color:var(--text-secondary);"><strong>Creator:</strong> {{ item.creator.full_name if item.creator else item.document.creator_username }}</p>
+                        {% if item.files %}
+                        <h6>Registered File Hashes (SHA-256)</h6>
+                        <ul class="list-unstyled mb-3" style="font-family:'DM Mono',monospace;font-size:0.78rem;">
+                            {% for f in item.files %}
+                            <li>{{ f.original_filename }} — {{ f.file_hash or 'N/A' }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                        {% if item.ownership_history %}
+                        <h6>Ownership Chain</h6>
+                        <ul class="list-unstyled mb-0" style="font-size:0.85rem;">
+                            {% for rec in item.ownership_history %}
+                            <li>{{ rec.transferred_at[:19] }} — <strong>{{ rec.owner_username }}</strong> ({{ rec.previous_owner and ('from ' ~ rec.previous_owner) or 'Initial claim' }})</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="alert alert-warning">No matching registered IP document found.</div>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,30 +1,23 @@
 # Intellectual Property Document Protection System With Ownership Verification
-> A secure, web-based platform for managing digital IP assets and verifying ownership workflows — built with Flask, TinyDB, and ECC + AES-GCM cryptography.
-
----
-
-## Abstract
-The Intellectual Property (IP) Document Protection System is a web-based platform designed to address digital IP security, tampering, and ownership verification challenges. Developed with Python and Flask, it combines role-based access control (IP Generators, Patent Registrars, Patent Owners) with Elliptic Curve Cryptography (ECC `SECP256R1`), AES-GCM authenticated encryption, and ECDSA digital signatures for uploaded documents, registrar approvals, and ownership claims/transfers.
+> A secure, web-based platform for managing digital IP assets and verifying ownership workflows — built with Flask, SQLite/SQLAlchemy, and ECC (`SECP256R1`) + AES-GCM cryptography.
 
 ---
 
 ## Features
 
-- **AES-GCM Encryption** — Uploaded documents and shared secrets are encrypted with authenticated encryption (ECDH key derivation + HKDF-SHA256 + AES-GCM).
-- **Encrypted Key Storage** — User and system ECC private keys are encrypted at rest using PBKDF2-SHA256 + AES-GCM.
-- **ECDSA Ownership Verification** — Uploaded file hashes, registrar approvals, ownership claims, and ownership transfers are digitally signed and verified on the ownership verification view.
-- **Role-Based Access Control & CSRF Protection** — Enforces role boundaries across `ip_generator`, `patent_registrar`, and `patent_owner` accounts and protects all state-changing forms with CSRF tokens.
-- **Audit Logging** — Records system events (signups, logins, uploads, approvals, claims, and transfers) in TinyDB with thread-safe locking.
-
----
-
-## Roles
-
-| Role | Capabilities |
-|------|--------------|
-| **IP Generator** | Create IP records, upload encrypted & signed files, share documents/secrets with registrars, and track submission status. |
-| **Patent Registrar** | Review submitted IP documents, sign approvals/rejections, verify cryptographic ownership chains, and manage the registry. |
-| **Patent Owner** | Claim unclaimed approved patents, download encrypted or integrity-verified decrypted files, transfer ownership, and inspect history. |
+- **SQLite / SQLAlchemy Persistence:** Thread- and multi-worker-safe relational database (`data/ip_system.db` in WAL mode) with encrypted ECC private keys at rest (`PBKDF2-SHA256` + `AES-GCM`).
+- **Cryptographic Proof & Verification:**
+  - **Public Verification Portal (`/verify`):** Unauthenticated lookup by `registration_number` or uploaded file SHA-256 digest.
+  - **Downloadable Certificates (`/certificate/<id>/pdf` & `/json`):** Signed PDF certificates and JSON proof bundles.
+  - **Hash-Chained Audit & Ownership Ledgers:** SHA-256 hash-chaining across `activity_log` and `ownership` records to detect tampering.
+  - **Duplicate / Prior-Art Hash Detection:** Checks uploaded SHA-256 digests against previously registered files.
+- **Workflow & Ownership Controls:**
+  - **Multi-File Upload & Safe Preview:** Upload multiple encrypted/signed files and preview decrypted `txt`/`pdf`/`png`/`jpg` files inline.
+  - **Rejected Document Revision & Resubmission:** Revise rejected documents with automatic version tracking (`v1`, `v2`, ...) and resubmit.
+  - **Authorized Claim Codes:** Registrar approval generates a claim code required to claim ownership.
+  - **Two-Step Co-Signed Ownership Transfers:** Initiated transfers remain pending until the recipient `patent_owner` accepts and co-signs.
+  - **Two-Way Inbox (`/messages`):** Direct messaging across all three roles.
+- **Search, Filtering & Account Security:** Search/filter registry and submissions, CSRF protection (`Flask-WTF`), password updates, and ECC keypair rotation (`/profile`) preserving historical public keys for signature verification.
 
 ---
 
@@ -32,61 +25,25 @@ The Intellectual Property (IP) Document Protection System is a web-based platfor
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Python, Flask, Flask-WTF |
-| Database | TinyDB (`data/ip_system.json`) |
-| Cryptography | ECC (`SECP256R1` ECDH / ECDSA), AES-GCM (`cryptography`) |
+| Backend | Python, Flask, Flask-WTF, SQLAlchemy (SQLite WAL) |
+| Cryptography | ECC (`SECP256R1` ECDH / ECDSA), AES-GCM (`cryptography`), SHA-256 |
+| Certificates | ReportLab (`reportlab`) |
 | Frontend | HTML, CSS, Bootstrap 5, Jinja2 |
-
----
-
-## Project Structure
-
-```
-Intellectual-Property-Document-Protection-System-With-Ownership-Verification/
-├── app.py                # Main Flask application, routes, auth, CSRF, verification
-├── database.py           # Thread-safe TinyDB handlers and encrypted key persistence
-├── crypto_utils.py       # ECC, AES-GCM, ECDSA, and SHA-256 helpers
-├── requirements.txt      # Python dependencies
-├── tests/                # Unit and integration tests
-├── static/
-│   ├── css/style.css
-│   └── uploads/          # Encrypted uploaded files (gitignored)
-└── templates/            # Jinja2 templates for all roles
-```
 
 ---
 
 ## Installation & Setup
 
-### Prerequisites
-
-- Python 3.8+
-- pip
-
-### 1. Clone the repository
-
 ```bash
 git clone https://github.com/Shiva1576/Intellectual-Property-Document-Protection-System-With-Ownership-Verification.git
 cd Intellectual-Property-Document-Protection-System-With-Ownership-Verification
-```
-
-### 2. Install dependencies
-
-```bash
 pip install -r requirements.txt
-```
-
-### 3. Run the application
-
-```bash
 python app.py
 ```
 
-By default the app runs on `http://127.0.0.1:5000` (bound to `0.0.0.0:5000`) with `debug=False`. Set `FLASK_DEBUG=true` for local development debugging and `SESSION_SECRET` / `SYSTEM_KEY_SECRET` in production.
+By default the app runs at `http://127.0.0.1:5000` with `debug=False`. Set `FLASK_DEBUG=true` for local debugging, and set `SESSION_SECRET` and `SYSTEM_KEY_SECRET` in production. Multi-worker Gunicorn is supported (`gunicorn -w 4 app:app`).
 
-> **Note:** TinyDB is a single-file JSON store; if running with Gunicorn, use a single worker (`gunicorn -w 1 app:app`).
-
-### 4. Run tests
+### Run Tests
 
 ```bash
 python -m unittest discover -s tests -v

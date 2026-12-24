@@ -17,23 +17,53 @@
                 <h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>All Submissions</h5>
                 <a href="{{ url_for('ip_create_document') }}" class="btn btn-primary btn-sm"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>New Document</a>
             </div>
+            <div style="padding:1rem 1.4rem;border-bottom:1px solid var(--border-dim);">
+                <form method="GET" action="{{ url_for('ip_view_submissions') }}" class="row g-2 align-items-center">
+                    <div class="col-md-5"><input type="text" class="form-control form-control-sm" name="q" value="{{ q or '' }}" placeholder="Search title, keywords, reg #…"></div>
+                    <div class="col-md-3">
+                        <select class="form-select form-select-sm" name="status">
+                            <option value="">All Statuses</option>
+                            {% for st in ['draft', 'submitted', 'approved', 'rejected'] %}
+                            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select form-select-sm" name="document_type">
+                            <option value="">All Types</option>
+                            {% for dt in document_types %}
+                            <option value="{{ dt }}" {% if document_type == dt %}selected{% endif %}>{{ dt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-secondary w-100">Filter</button></div>
+                </form>
+            </div>
             <div class="card-body" style="padding:{% if documents %}0{% else %}1.4rem{% endif %};">
                 {% if documents %}
                     {% for doc in documents %}
                     <div style="padding:1.4rem;border-bottom:1px solid var(--border-dim);">
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div style="flex:1;">
-                                <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.4rem;">
+                                <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.4rem;flex-wrap:wrap;">
                                     <h6 style="margin:0;font-family:'Syne',sans-serif;font-weight:700;color:var(--text-primary);">{{ doc.title }}</h6>
                                     <span class="badge badge-{{ doc.status }}">{{ doc.status|title }}</span>
+                                    <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--text-muted);">v{{ doc.version or 1 }}</span>
                                     {% if doc.registration_number %}<span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--gold);background:var(--gold-dim);border:1px solid rgba(232,184,75,0.2);padding:0.15rem 0.5rem;border-radius:100px;">{{ doc.registration_number }}</span>{% endif %}
+                                    {% if doc.claim_code and not doc.owner_username %}<span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--emerald);">Claim Code: {{ doc.claim_code }}</span>{% endif %}
                                 </div>
                                 <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.6rem;font-family:'DM Mono',monospace;">{{ doc.document_type }} &nbsp;·&nbsp; {{ doc.created_at[:10] }}</p>
                                 <p style="font-size:0.875rem;color:var(--text-secondary);margin:0;">{{ doc.description[:160] }}{% if doc.description|length > 160 %}…{% endif %}</p>
                             </div>
                             <div style="display:flex;flex-direction:column;gap:0.4rem;flex-shrink:0;">
-                                <a href="{{ url_for('ip_upload_files', doc_id=doc.doc_id) }}" class="btn btn-sm btn-secondary"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>Upload</a>
-                                {% if doc.status == 'draft' %}<a href="{{ url_for('ip_share_with_registrar', doc_id=doc.doc_id) }}" class="btn btn-sm btn-primary"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>Share</a>{% endif %}
+                                <a href="{{ url_for('ip_upload_files', doc_id=doc.doc_id) }}" class="btn btn-sm btn-secondary">Upload</a>
+                                {% if doc.status in ['draft', 'rejected'] %}
+                                <a href="{{ url_for('ip_edit_document', doc_id=doc.doc_id) }}" class="btn btn-sm btn-secondary">Edit</a>
+                                <a href="{{ url_for('ip_share_with_registrar', doc_id=doc.doc_id) }}" class="btn btn-sm btn-primary">Share</a>
+                                {% endif %}
+                                {% if doc.status == 'approved' %}
+                                <a href="{{ url_for('download_certificate', doc_id=doc.doc_id, fmt='pdf') }}" class="btn btn-sm btn-success">PDF Cert</a>
+                                {% endif %}
                             </div>
                         </div>
                         {% if doc.files %}

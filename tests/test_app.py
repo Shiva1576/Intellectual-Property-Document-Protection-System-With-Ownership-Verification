@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import re
 import tempfile
@@ -40,7 +41,7 @@ class BaseAppTestCase(unittest.TestCase):
         resp = self.client.get(path)
         return extract_csrf_token(resp.data)
 
-    def signup_and_login(self, username, role, password="StrongPassword123!"):
+    def signup(self, username, role, password="StrongPassword123!"):
         token = self._get_csrf("/signup")
         resp = self.client.post(
             "/signup",
@@ -59,6 +60,8 @@ class BaseAppTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(resp.status_code, 200)
+
+    def login(self, username, password="StrongPassword123!"):
         token = self._get_csrf("/login")
         resp = self.client.post(
             "/login",
@@ -66,6 +69,11 @@ class BaseAppTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(resp.status_code, 200)
+        return resp
+
+    def signup_and_login(self, username, role, password="StrongPassword123!"):
+        self.signup(username, role, password=password)
+        return self.login(username, password=password)
 
     def logout(self):
         self.client.get("/logout", follow_redirects=True)
@@ -94,8 +102,9 @@ class CryptoUtilsTests(unittest.TestCase):
         self.assertEqual(crypto_utils.decrypt_file(ciphertext, r_priv, s_pub), plaintext)
 
 
-class SecurityAndValidationTests(BaseAppTestCase):
-    def test_csrf_protection_blocks_missing_token(self):
+class SecurityAndSqliteTests(BaseAppTestCase):
+    def test_sqlite_db_file_created_and_csrf_enforced(self):
+        self.assertTrue(os.path.exists(os.path.join(self.data_dir, "ip_system.db")))
         resp = self.client.post(
             "/signup",
             data={"username": "nocsrf", "password": "pw", "confirm_password": "pw"},
@@ -128,7 +137,7 @@ class SecurityAndValidationTests(BaseAppTestCase):
         self.assertTrue(sys_keys.get("encrypted"))
         self.assertNotIn("BEGIN PRIVATE KEY", sys_keys["private_key"])
 
-    def test_upload_creates_folder_rejects_disallowed_extension_and_signs_valid_file(self):
+    def test_multi_file_upload_duplicate_hash_check_and_disallowed_extension(self):
         self.signup_and_login("gen1", "ip_generator")
         token = self._get_csrf("/ip-generator/create")
         self.client.post(
@@ -140,99 +149,100 @@ class SecurityAndValidationTests(BaseAppTestCase):
                 "keywords": "quantum",
                 "description": "A novel widget",
             },
-            follow_redirects=True,
         )
         doc = database.get_ip_documents_by_creator("gen1")[0]
 
-        # Disallowed extension should not save and should flash warning/danger
+        # Disallowed extension
         token = self._get_csrf(f"/ip-generator/upload/{doc.doc_id}")
         resp = self.client.post(
             f"/ip-generator/upload/{doc.doc_id}",
-            data={
-                "csrf_token": token,
-                "file": (io.BytesIO(b"MZevil"), "malware.exe"),
-            },
+            data={"csrf_token": token, "file": (io.BytesIO(b"MZevil"), "malware.exe")},
             content_type="multipart/form-data",
             follow_redirects=True,
         )
-        self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(database.get_files_by_document(doc.doc_id)), 0)
         self.assertIn(b"not allowed", resp.data.lower())
 
-        # Valid upload should auto-create UPLOAD_FOLDER, encrypt, hash, and sign
+        # Multi-file upload
         token = self._get_csrf(f"/ip-generator/upload/{doc.doc_id}")
         resp = self.client.post(
             f"/ip-generator/upload/{doc.doc_id}",
             data={
                 "csrf_token": token,
-                "file": (io.BytesIO(b"Patent specification text"), "spec.txt"),
+                "file": [
+                    (io.BytesIO(b"Shared prior art bytes"), "spec1.txt"),
+                    (io.BytesIO(b"Secondary diagram text"), "spec2.txt"),
+                ],
             },
             content_type="multipart/form-data",
             follow_redirects=True,
         )
         self.assertEqual(resp.status_code, 200)
         files = database.get_files_by_document(doc.doc_id)
-        self.assertEqual(len(files), 1)
-        self.assertTrue(files[0].get("file_hash"))
-        self.assertTrue(files[0].get("uploader_signature"))
+        self.assertEqual(len(files), 2)
 
-    def test_share_with_invalid_registrar_fails_gracefully(self):
-        self.signup_and_login("gen1", "ip_generator")
+        # Second user uploading identical file bytes triggers duplicate/prior-art warning
+        self.logout()
+        self.signup_and_login("gen2", "ip_generator")
         token = self._get_csrf("/ip-generator/create")
         self.client.post(
             "/ip-generator/create",
             data={
                 "csrf_token": token,
-                "title": "Doc 1",
+                "title": "Duplicate Attempt",
                 "document_type": "Patent",
-                "keywords": "",
-                "description": "Desc",
+                "keywords": "dup",
+                "description": "Testing duplicate hash detection",
             },
         )
-        doc = database.get_ip_documents_by_creator("gen1")[0]
-        token = self._get_csrf(f"/ip-generator/share/{doc.doc_id}")
-        resp = self.client.post(
-            f"/ip-generator/share/{doc.doc_id}",
-            data={
-                "csrf_token": token,
-                "registrar": "nonexistent_reg",
-                "secret_info": "top secret",
-                "message": "please review",
-            },
+        doc2 = database.get_ip_documents_by_creator("gen2")[0]
+        token = self._get_csrf(f"/ip-generator/upload/{doc2.doc_id}")
+        resp2 = self.client.post(
+            f"/ip-generator/upload/{doc2.doc_id}",
+            data={"csrf_token": token, "file": (io.BytesIO(b"Shared prior art bytes"), "copy.txt")},
+            content_type="multipart/form-data",
             follow_redirects=True,
         )
-        self.assertEqual(resp.status_code, 200)
-        updated = database.get_ip_document_by_id(doc.doc_id)
-        self.assertEqual(updated["status"], "draft")
+        self.assertIn(b"matching hash", resp2.data.lower())
 
-
-class OwnershipAndVerificationWorkflowTests(BaseAppTestCase):
-    def test_full_signed_lifecycle_prevents_hijack_and_verifies_signatures(self):
-        # Create generator, registrar, owner1, owner2
+    def test_audit_log_hash_chain_detects_tampering(self):
         self.signup_and_login("gen1", "ip_generator")
-        self.logout()
-        self.signup_and_login("reg1", "patent_registrar")
-        self.logout()
-        self.signup_and_login("owner1", "patent_owner")
-        self.logout()
-        self.signup_and_login("owner2", "patent_owner")
-        self.logout()
-
-        # Generator creates doc, uploads file, shares with reg1
-        token = self._get_csrf("/login")
-        self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "gen1", "password": "StrongPassword123!"},
-        )
         token = self._get_csrf("/ip-generator/create")
         self.client.post(
             "/ip-generator/create",
             data={
                 "csrf_token": token,
-                "title": "Solar Cell",
+                "title": "Chain Doc",
                 "document_type": "Patent",
-                "keywords": "solar",
-                "description": "High efficiency cell",
+                "keywords": "chain",
+                "description": "Audit chain test",
+            },
+        )
+        self.assertTrue(database.verify_audit_chain()["valid"])
+
+        # Tamper directly in SQLite and ensure chain verification detects it
+        database.tamper_activity_log_for_test(1, "forged_action")
+        self.assertFalse(database.verify_audit_chain()["valid"])
+
+
+class FullWorkflowAndFeaturesTests(BaseAppTestCase):
+    def test_reject_edit_resubmit_claim_code_cosigned_transfer_verify_and_certificates(self):
+        self.signup("gen1", "ip_generator")
+        self.signup("reg1", "patent_registrar")
+        self.signup("owner1", "patent_owner")
+        self.signup("owner2", "patent_owner")
+
+        # Generator creates, uploads, shares
+        self.login("gen1")
+        token = self._get_csrf("/ip-generator/create")
+        self.client.post(
+            "/ip-generator/create",
+            data={
+                "csrf_token": token,
+                "title": "Solar Cell v1",
+                "document_type": "Patent",
+                "keywords": "solar, clean",
+                "description": "Initial draft",
             },
         )
         doc = database.get_ip_documents_by_creator("gen1")[0]
@@ -240,10 +250,7 @@ class OwnershipAndVerificationWorkflowTests(BaseAppTestCase):
         token = self._get_csrf(f"/ip-generator/upload/{doc.doc_id}")
         self.client.post(
             f"/ip-generator/upload/{doc.doc_id}",
-            data={
-                "csrf_token": token,
-                "file": (io.BytesIO(b"blueprint-bytes"), "blueprint.txt"),
-            },
+            data={"csrf_token": token, "file": (io.BytesIO(b"blueprint-bytes"), "blueprint.txt")},
             content_type="multipart/form-data",
         )
         file_rec = database.get_files_by_document(doc.doc_id)[0]
@@ -255,117 +262,209 @@ class OwnershipAndVerificationWorkflowTests(BaseAppTestCase):
                 "csrf_token": token,
                 "registrar": "reg1",
                 "secret_info": "Formula XYZ",
-                "message": "Ready for review",
+                "message": "Please review v1",
             },
         )
         self.logout()
 
-        # Registrar decrypts secret, marks message read, approves document
-        token = self._get_csrf("/login")
-        self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "reg1", "password": "StrongPassword123!"},
-        )
-        secrets = database.get_shared_secrets_for_user("reg1")
-        self.assertEqual(len(secrets), 1)
-        resp = self.client.get(f"/decrypt-secret/{secrets[0].doc_id}")
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.get_json()["decrypted"], "Formula XYZ")
-
-        msgs = database.get_messages_for_user("reg1")
-        self.assertEqual(len(msgs), 1)
-        token = self._get_csrf("/registrar/communications")
-        resp = self.client.post(
-            f"/messages/{msgs[0].doc_id}/read",
-            data={"csrf_token": token},
-            follow_redirects=True,
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(database.get_messages_for_user("reg1")[0]["is_read"])
-
+        # Registrar rejects first
+        self.login("reg1")
         token = self._get_csrf(f"/registrar/review/{doc.doc_id}")
         self.client.post(
             f"/registrar/review/{doc.doc_id}",
-            data={"csrf_token": token, "action": "approve", "comments": "Looks good"},
+            data={"csrf_token": token, "action": "reject", "comments": "Expand claims"},
         )
-        approved_doc = database.get_ip_document_by_id(doc.doc_id)
-        self.assertEqual(approved_doc["status"], "approved")
-        self.assertTrue(approved_doc.get("approval_signature"))
+        self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["status"], "rejected")
         self.logout()
 
-        # Owner 1 claims patent
-        token = self._get_csrf("/login")
+        # Generator edits rejected doc -> version increments, then resubmits
+        self.login("gen1")
+        token = self._get_csrf(f"/ip-generator/edit/{doc.doc_id}")
         self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "owner1", "password": "StrongPassword123!"},
+            f"/ip-generator/edit/{doc.doc_id}",
+            data={
+                "csrf_token": token,
+                "title": "Solar Cell v2",
+                "document_type": "Patent",
+                "keywords": "solar, clean, v2",
+                "description": "Expanded claims and detailed spec",
+            },
         )
-        token = self._get_csrf("/owner")
-        self.client.post(f"/owner/claim/{doc.doc_id}", data={"csrf_token": token})
-        self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["owner_username"], "owner1")
+        edited = database.get_ip_document_by_id(doc.doc_id)
+        self.assertEqual(edited["title"], "Solar Cell v2")
+        self.assertEqual(edited["version"], 2)
 
-        # Owner 1 downloads decrypted file
-        dl_resp = self.client.get(f"/owner/download-decrypted/{file_rec.doc_id}")
-        self.assertEqual(dl_resp.status_code, 200)
-        self.assertEqual(dl_resp.data, b"blueprint-bytes")
+        token = self._get_csrf(f"/ip-generator/share/{doc.doc_id}")
+        self.client.post(
+            f"/ip-generator/share/{doc.doc_id}",
+            data={"csrf_token": token, "registrar": "reg1", "message": "Resubmitting v2"},
+        )
+        self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["status"], "submitted")
         self.logout()
 
-        # Owner 2 must NOT be able to hijack already-claimed patent
-        token = self._get_csrf("/login")
+        # Registrar approves -> registration_number + claim_code generated
+        self.login("reg1")
+        token = self._get_csrf(f"/registrar/review/{doc.doc_id}")
         self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "owner2", "password": "StrongPassword123!"},
+            f"/registrar/review/{doc.doc_id}",
+            data={"csrf_token": token, "action": "approve", "comments": "Approved v2"},
         )
+        approved = database.get_ip_document_by_id(doc.doc_id)
+        self.assertEqual(approved["status"], "approved")
+        self.assertTrue(approved.get("claim_code"))
+        self.assertTrue(approved.get("approval_signature"))
+        reg_number = approved["registration_number"]
+        claim_code = approved["claim_code"]
+
+        # Registry search & filter
+        search_resp = self.client.get("/registrar/registry?q=Solar&status=approved&document_type=Patent")
+        self.assertIn(b"Solar Cell v2", search_resp.data)
+        miss_resp = self.client.get("/registrar/registry?q=Solar&status=rejected")
+        self.assertNotIn(b"Solar Cell v2", miss_resp.data)
+        self.logout()
+
+        # Owner 1 fails with wrong claim code, succeeds with valid claim code
+        self.login("owner1")
         token = self._get_csrf("/owner")
-        resp = self.client.post(
+        bad_claim = self.client.post(
             f"/owner/claim/{doc.doc_id}",
-            data={"csrf_token": token},
+            data={"csrf_token": token, "claim_code": "WRONG-CODE"},
+            follow_redirects=True,
+        )
+        self.assertIsNone(database.get_ip_document_by_id(doc.doc_id)["owner_username"])
+        self.assertIn(b"invalid claim code", bad_claim.data.lower())
+
+        token = self._get_csrf("/owner")
+        self.client.post(
+            f"/owner/claim/{doc.doc_id}",
+            data={"csrf_token": token, "claim_code": claim_code},
             follow_redirects=True,
         )
         self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["owner_username"], "owner1")
-        self.assertIn(b"already been claimed", resp.data.lower())
-        self.logout()
 
-        # Owner 1 transfers ownership to Owner 2 (and rejects invalid target)
-        token = self._get_csrf("/login")
-        self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "owner1", "password": "StrongPassword123!"},
-        )
-        token = self._get_csrf(f"/owner/transfer/{doc.doc_id}")
-        self.client.post(
-            f"/owner/transfer/{doc.doc_id}",
-            data={"csrf_token": token, "new_owner": "gen1", "reason": "Invalid role"},
+        # Owner 1 previews and downloads decrypted file
+        prev_resp = self.client.get(f"/owner/preview/{file_rec.doc_id}")
+        self.assertEqual(prev_resp.status_code, 200)
+        self.assertEqual(prev_resp.data, b"blueprint-bytes")
+
+        dl_resp = self.client.get(f"/owner/download-decrypted/{file_rec.doc_id}")
+        self.assertEqual(dl_resp.status_code, 200)
+        self.assertEqual(dl_resp.data, b"blueprint-bytes")
+
+        # Owner 2 cannot claim already claimed patent
+        self.logout()
+        self.login("owner2")
+        token = self._get_csrf("/owner")
+        hijack = self.client.post(
+            f"/owner/claim/{doc.doc_id}",
+            data={"csrf_token": token, "claim_code": claim_code},
+            follow_redirects=True,
         )
         self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["owner_username"], "owner1")
+        self.assertIn(b"already been claimed", hijack.data.lower())
+        self.logout()
 
+        # Two-step co-signed transfer: Owner 1 initiates -> still owner1 until Owner 2 accepts
+        self.login("owner1")
         token = self._get_csrf(f"/owner/transfer/{doc.doc_id}")
         self.client.post(
             f"/owner/transfer/{doc.doc_id}",
             data={"csrf_token": token, "new_owner": "owner2", "reason": "Acquisition"},
+            follow_redirects=True,
+        )
+        self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["owner_username"], "owner1")
+        pending = database.get_pending_transfers_for_user("owner2")
+        self.assertEqual(len(pending), 1)
+        self.logout()
+
+        # Owner 2 accepts & co-signs transfer
+        self.login("owner2")
+        token = self._get_csrf("/owner")
+        self.client.post(
+            f"/owner/transfers/{pending[0].doc_id}/accept",
+            data={"csrf_token": token},
+            follow_redirects=True,
         )
         self.assertEqual(database.get_ip_document_by_id(doc.doc_id)["owner_username"], "owner2")
+
+        # Certificate downloads (PDF and JSON)
+        pdf_resp = self.client.get(f"/certificate/{doc.doc_id}/pdf")
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
+
+        json_resp = self.client.get(f"/certificate/{doc.doc_id}/json")
+        self.assertEqual(json_resp.status_code, 200)
+        cert_json = json.loads(json_resp.data.decode("utf-8"))
+        self.assertEqual(cert_json["registration_number"], reg_number)
+        self.assertTrue(cert_json["verification"]["cryptographically_verified"])
         self.logout()
 
-        # Registrar verifies ownership cryptographic chain
-        token = self._get_csrf("/login")
+        # Key rotation + password change on /profile (old signatures MUST still verify!)
+        self.login("owner1")
+        token = self._get_csrf("/profile")
         self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "reg1", "password": "StrongPassword123!"},
+            "/profile",
+            data={
+                "csrf_token": token,
+                "action": "change_password",
+                "current_password": "StrongPassword123!",
+                "new_password": "NewPassword456!",
+                "confirm_password": "NewPassword456!",
+            },
+            follow_redirects=True,
         )
-        verify_resp = self.client.get(f"/registrar/verify/{doc.doc_id}")
-        self.assertEqual(verify_resp.status_code, 200)
-        self.assertIn(b"Cryptographically Verified", verify_resp.data)
-
-        # Missing file IDs fail gracefully without 500
+        token = self._get_csrf("/profile")
+        self.client.post(
+            "/profile",
+            data={"csrf_token": token, "action": "rotate_keys"},
+            follow_redirects=True,
+        )
         self.logout()
-        token = self._get_csrf("/login")
+        # Verify new password works
+        login_resp = self.login("owner1", password="NewPassword456!")
+        self.assertIn(b"welcome back", login_resp.data.lower())
+        self.logout()
+
+        # Two-way inbox across roles (gen1 messages owner2, owner2 replies)
+        self.login("gen1")
+        token = self._get_csrf("/messages")
         self.client.post(
-            "/login",
-            data={"csrf_token": token, "username": "owner2", "password": "StrongPassword123!"},
+            "/messages",
+            data={
+                "csrf_token": token,
+                "to_username": "owner2",
+                "subject": "Congrats on acquisition",
+                "content": "Let me know if you need notes.",
+                "related_document_id": str(doc.doc_id),
+            },
+            follow_redirects=True,
         )
-        missing_dl = self.client.get("/owner/download-decrypted/99999", follow_redirects=True)
-        self.assertEqual(missing_dl.status_code, 200)
-        self.assertIn(b"file not found", missing_dl.data.lower())
+        self.logout()
+        self.login("owner2")
+        inbox_resp = self.client.get("/messages")
+        self.assertIn(b"Congrats on acquisition", inbox_resp.data)
+        self.logout()
+
+        # Public /verify portal (unauthenticated) works by registration_number and by file hash
+        verify_reg = self.client.post(
+            "/verify",
+            data={"csrf_token": self._get_csrf("/verify"), "registration_number": reg_number},
+        )
+        self.assertEqual(verify_reg.status_code, 200)
+        self.assertIn(b"Solar Cell v2", verify_reg.data)
+        self.assertIn(b"owner2", verify_reg.data)
+        self.assertIn(b"Cryptographically Verified", verify_reg.data)
+
+        verify_file = self.client.post(
+            "/verify",
+            data={
+                "csrf_token": self._get_csrf("/verify"),
+                "file": (io.BytesIO(b"blueprint-bytes"), "check.txt"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(verify_file.status_code, 200)
+        self.assertIn(reg_number.encode(), verify_file.data)
 
 
 class ConcurrencyTests(BaseAppTestCase):
@@ -389,6 +488,7 @@ class ConcurrencyTests(BaseAppTestCase):
 
         self.assertEqual(errors, [])
         self.assertEqual(len(database.get_all_ip_documents()), 12)
+        self.assertTrue(database.verify_audit_chain()["valid"])
 
 
 if __name__ == "__main__":

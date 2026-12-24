@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Messages Inbox{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><h5>Compose Message</h5></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('messages_inbox') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Recipient *</label>
+                        <select class="form-select" name="to_username" required>
+                            <option value="">Select user…</option>
+                            {% for u in users %}
+                            <option value="{{ u.username }}">{{ u.full_name }} (@{{ u.username }} — {{ u.role|replace('_', ' ')|title }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Related Document ID (Optional)</label>
+                        <input type="number" class="form-control" name="related_document_id" placeholder="e.g. 1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Subject *</label>
+                        <input type="text" class="form-control" name="subject" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Message *</label>
+                        <textarea class="form-control" name="content" rows="4" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Send Message</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header"><h5>Received Messages ({{ received_messages|length }})</h5></div>
+            <div class="card-body">
+                {% if received_messages %}
+                    <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                    {% for msg in received_messages %}
+                    <div style="background:var(--bg-elevated);border:1px solid {% if not msg.is_read %}rgba(232,184,75,0.35){% else %}var(--border-dim){% endif %};border-radius:var(--radius-md);padding:1rem;">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <strong>{{ msg.subject }}</strong>
+                            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text-muted);">{{ msg.created_at[:16] }}</span>
+                        </div>
+                        <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.4rem;">From: {{ msg.from_username }}{% if msg.related_document_id %} · Doc #{{ msg.related_document_id }}{% endif %}</p>
+                        <div class="d-flex justify-content-between align-items-end gap-2">
+                            <p style="font-size:0.875rem;color:var(--text-secondary);margin:0;">{{ msg.content }}</p>
+                            {% if not msg.is_read %}
+                            <form method="POST" action="{{ url_for('read_message', msg_id=msg.doc_id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-secondary">Mark Read</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">No received messages.</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h5>Sent Messages ({{ sent_messages|length }})</h5></div>
+            <div class="card-body">
+                {% if sent_messages %}
+                    <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                    {% for msg in sent_messages %}
+                    <div style="background:var(--bg-elevated);border:1px solid var(--border-dim);border-radius:var(--radius-md);padding:1rem;">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <strong>{{ msg.subject }}</strong>
+                            <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text-muted);">{{ msg.created_at[:16] }}</span>
+                        </div>
+                        <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.4rem;">To: {{ msg.to_username }}</p>
+                        <p style="font-size:0.875rem;color:var(--text-secondary);margin:0;">{{ msg.content }}</p>
+                    </div>
+                    {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">No sent messages.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

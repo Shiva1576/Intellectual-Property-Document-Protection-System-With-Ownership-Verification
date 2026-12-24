@@ -50,6 +50,38 @@
             </div>
         </div>
 
+        {% if pending_transfers %}
+        <div class="card mb-4">
+            <div class="card-header"><h5>Pending Incoming Ownership Transfers</h5></div>
+            <div class="card-body" style="padding:0;">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Patent</th><th>From</th><th>Reason</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for t in pending_transfers %}
+                            <tr>
+                                <td style="color:var(--text-primary);font-weight:500;">{{ t.document_title }}</td>
+                                <td>{{ t.from_username }}</td>
+                                <td>{{ t.reason }}</td>
+                                <td class="d-flex gap-2">
+                                    <form method="POST" action="{{ url_for('owner_accept_transfer', transfer_id=t.doc_id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-success btn-sm">Accept &amp; Co-Sign</button>
+                                    </form>
+                                    <form method="POST" action="{{ url_for('owner_reject_transfer', transfer_id=t.doc_id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-danger btn-sm">Decline</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         {% if approved_docs %}
         <div class="card mb-4">
             <div class="card-header">
@@ -66,7 +98,7 @@
                                 <th>Title</th>
                                 <th>Type</th>
                                 <th>Registration #</th>
-                                <th>Action</th>
+                                <th>Claim Code &amp; Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -76,12 +108,12 @@
                                 <td>{{ doc.document_type }}</td>
                                 <td style="font-family:'DM Mono',monospace; font-size:0.8rem;">{{ doc.registration_number }}</td>
                                 <td>
-                                    <form method="POST" action="{{ url_for('owner_claim_patent', doc_id=doc.doc_id) }}" style="display:inline;">
+                                    <form method="POST" action="{{ url_for('owner_claim_patent', doc_id=doc.doc_id) }}" class="d-flex gap-2 align-items-center">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-success btn-sm">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                            Claim Ownership
-                                        </button>
+                                        {% if doc.claim_code %}
+                                        <input type="text" class="form-control form-control-sm" name="claim_code" placeholder="Claim code" style="max-width:130px;" required>
+                                        {% endif %}
+                                        <button type="submit" class="btn btn-success btn-sm">Claim Ownership</button>
                                     </form>
                                 </td>
                             </tr>

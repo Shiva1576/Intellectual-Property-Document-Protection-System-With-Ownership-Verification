@@ -13,6 +13,28 @@
     <div class="col-lg-9">
         <div class="card">
             <div class="card-header"><h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>IP Document Registry</h5></div>
+            <div style="padding:1rem 1.4rem;border-bottom:1px solid var(--border-dim);">
+                <form method="GET" action="{{ url_for('registrar_manage_registry') }}" class="row g-2 align-items-center">
+                    <div class="col-md-5"><input type="text" class="form-control form-control-sm" name="q" value="{{ q or '' }}" placeholder="Search title, creator, keywords, reg #…"></div>
+                    <div class="col-md-3">
+                        <select class="form-select form-select-sm" name="status">
+                            <option value="">All Statuses</option>
+                            {% for st in ['draft', 'submitted', 'approved', 'rejected'] %}
+                            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select form-select-sm" name="document_type">
+                            <option value="">All Types</option>
+                            {% for dt in document_types %}
+                            <option value="{{ dt }}" {% if document_type == dt %}selected{% endif %}>{{ dt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-primary w-100">Search</button></div>
+                </form>
+            </div>
             <div class="card-body" style="padding:{% if documents %}0{% else %}1.4rem{% endif %};">
                 {% if documents %}
                 <div class="table-responsive"><table class="table">

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Manage Profile &amp; Security{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header"><h5>Profile Information</h5></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('manage_profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="update_profile">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Role</label>
+                            <input type="text" class="form-control" value="{{ user.role|replace('_', ' ')|title }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Full Name *</label>
+                            <input type="text" class="form-control" name="full_name" value="{{ user.full_name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Email *</label>
+                            <input type="email" class="form-control" name="email" value="{{ user.email }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Organization</label>
+                            <input type="text" class="form-control" name="organization" value="{{ user.organization or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input type="tel" class="form-control" name="phone" value="{{ user.phone or '' }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Address</label>
+                            <input type="text" class="form-control" name="address" value="{{ user.address or '' }}">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">Save Profile</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h5>Change Password</h5></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('manage_profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="change_password">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Current Password *</label>
+                            <input type="password" class="form-control" name="current_password" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">New Password *</label>
+                            <input type="password" class="form-control" name="new_password" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Confirm Password *</label>
+                            <input type="password" class="form-control" name="confirm_password" required>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-secondary">Update Password</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>ECC Public Key</h5>
+                <span class="badge badge-approved">v{{ user.key_version or 1 }}</span>
+            </div>
+            <div class="card-body">
+                <p style="font-size:0.85rem;color:var(--text-secondary);">Active SECP256R1 public key. Rotating keys archives old public keys so historical ECDSA signatures remain verifiable.</p>
+                <textarea class="form-control mb-3" rows="7" readonly style="font-family:'DM Mono',monospace;font-size:0.78rem;background:var(--bg-deep);resize:none;">{{ user.public_key }}</textarea>
+                <form method="POST" action="{{ url_for('manage_profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="rotate_keys">
+                    <button type="submit" class="btn btn-warning w-100">Rotate ECC Key Pair</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

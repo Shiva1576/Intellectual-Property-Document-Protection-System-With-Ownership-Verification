@@ -13,6 +13,20 @@
     <div class="col-lg-9">
         <div class="card">
             <div class="card-header"><h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Your Patents &amp; Files</h5></div>
+            <div style="padding:1rem 1.4rem;border-bottom:1px solid var(--border-dim);">
+                <form method="GET" action="{{ url_for('owner_view_patents') }}" class="row g-2 align-items-center">
+                    <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="q" value="{{ q or '' }}" placeholder="Search owned patents…"></div>
+                    <div class="col-md-4">
+                        <select class="form-select form-select-sm" name="document_type">
+                            <option value="">All Types</option>
+                            {% for dt in document_types %}
+                            <option value="{{ dt }}" {% if document_type == dt %}selected{% endif %}>{{ dt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-secondary w-100">Filter</button></div>
+                </form>
+            </div>
             <div class="card-body" style="padding:{% if documents %}0{% else %}1.4rem{% endif %};">
                 {% if documents %}
                     {% for doc in documents %}
@@ -26,6 +40,8 @@
                                 <p style="font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--text-muted);margin:0;">{{ doc.document_type }} &nbsp;·&nbsp; {{ doc.registration_number }}</p>
                             </div>
                             <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+                                <a href="{{ url_for('download_certificate', doc_id=doc.doc_id, fmt='pdf') }}" class="btn btn-sm btn-primary">PDF Cert</a>
+                                <a href="{{ url_for('download_certificate', doc_id=doc.doc_id, fmt='json') }}" class="btn btn-sm btn-secondary">JSON Proof</a>
                                 <a href="{{ url_for('owner_transfer_ownership', doc_id=doc.doc_id) }}" class="btn btn-sm btn-secondary">Transfer</a>
                                 <a href="{{ url_for('owner_document_history', doc_id=doc.doc_id) }}" class="btn btn-sm btn-secondary">History</a>
                             </div>
@@ -40,8 +56,12 @@
                                     <td style="color:var(--text-primary);font-weight:500;">{{ file.original_filename }}</td>
                                     <td>{{ (file.file_size / 1024)|round(2) }} KB</td>
                                     <td>
-                                        <a href="{{ url_for('owner_download_encrypted', file_id=file.doc_id) }}" class="btn btn-sm btn-secondary" style="margin-right:0.3rem;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>Encrypted</a>
-                                        <a href="{{ url_for('owner_download_decrypted', file_id=file.doc_id) }}" class="btn btn-sm btn-success"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>Decrypted</a>
+                                        <a href="{{ url_for('owner_download_encrypted', file_id=file.doc_id) }}" class="btn btn-sm btn-secondary" style="margin-right:0.3rem;">Encrypted</a>
+                                        <a href="{{ url_for('owner_download_decrypted', file_id=file.doc_id) }}" class="btn btn-sm btn-success" style="margin-right:0.3rem;">Decrypted</a>
+                                        {% set ext = file.original_filename.rsplit('.', 1)[-1].lower() if '.' in file.original_filename else '' %}
+                                        {% if ext in previewable_extensions %}
+                                        <a href="{{ url_for('owner_preview_file', file_id=file.doc_id) }}" target="_blank" class="btn btn-sm btn-primary">Preview</a>
+                                        {% endif %}
                                     </td>
                                 </tr>{% endfor %}</tbody>
                             </table></div>

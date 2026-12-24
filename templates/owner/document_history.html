@@ -12,7 +12,13 @@
     </div>
     <div class="col-lg-9">
         <div class="card mb-4">
-            <div class="card-header"><h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Document History: {{ document.title }}</h5></div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Document History: {{ document.title }}</h5>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('download_certificate', doc_id=doc_id, fmt='pdf') }}" class="btn btn-sm btn-primary">PDF Certificate</a>
+                    <a href="{{ url_for('download_certificate', doc_id=doc_id, fmt='json') }}" class="btn btn-sm btn-secondary">JSON Proof</a>
+                </div>
+            </div>
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -25,7 +31,9 @@
                         <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.2rem;">Status</p>
                         <p style="margin-bottom:0.85rem;"><span class="badge badge-{{ document.status }}">{{ document.status|title }}</span></p>
                         <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.2rem;">Created</p>
-                        <p style="font-family:'DM Mono',monospace;color:var(--text-secondary);font-size:0.85rem;margin:0;">{{ document.created_at[:10] }}</p>
+                        <p style="font-family:'DM Mono',monospace;color:var(--text-secondary);font-size:0.85rem;margin-bottom:0.85rem;">{{ document.created_at[:10] }}</p>
+                        <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.2rem;">Audit Ledger Integrity</p>
+                        <p style="margin:0;"><span class="badge {% if audit_chain.valid %}badge-approved{% else %}badge-rejected{% endif %}">{{ 'Hash-Chain Valid' if audit_chain.valid else 'Tamper Warning' }}</span></p>
                     </div>
                 </div>
             </div>
