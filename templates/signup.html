@@ -13,6 +13,7 @@
             </div>
             <div class="auth-card-body">
                 <form method="POST" action="{{ url_for('signup') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="section-label mb-3">Account Details</div>
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">

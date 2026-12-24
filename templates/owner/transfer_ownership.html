@@ -25,6 +25,7 @@
                     <p style="margin:0;font-size:0.875rem;"><span style="color:var(--text-muted);font-size:0.75rem;">Registration #</span><br><span style="font-family:'DM Mono',monospace;color:var(--gold);">{{ document.registration_number }}</span></p>
                 </div>
                 <form method="POST" action="{{ url_for('owner_transfer_ownership', doc_id=doc_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label">Transfer To *</label>

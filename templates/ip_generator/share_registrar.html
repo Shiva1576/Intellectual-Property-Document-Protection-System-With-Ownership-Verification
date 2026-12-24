@@ -20,6 +20,7 @@
                     <div><strong style="display:block;margin-bottom:2px;">{{ document.title }}</strong><span style="font-family:'DM Mono',monospace;font-size:0.8rem;">{{ document.document_type }} &nbsp;·&nbsp; {{ document.status|title }}</span></div>
                 </div>
                 <form method="POST" action="{{ url_for('ip_share_with_registrar', doc_id=doc_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="row g-4">
                         <div class="col-12">
                             <label class="form-label">Select Patent Registrar *</label>

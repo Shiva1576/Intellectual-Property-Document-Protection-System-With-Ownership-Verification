@@ -42,7 +42,15 @@
                         <span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text-muted);">{{ msg.created_at[:10] }}</span>
                     </div>
                     <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.5rem;">From: {{ msg.from_username }}</p>
-                    <p style="font-size:0.875rem;color:var(--text-secondary);margin:0;">{{ msg.content }}</p>
+                    <div class="d-flex justify-content-between align-items-end gap-2">
+                        <p style="font-size:0.875rem;color:var(--text-secondary);margin:0;">{{ msg.content }}</p>
+                        {% if not msg.is_read %}
+                        <form method="POST" action="{{ url_for('read_message', msg_id=msg.doc_id) }}" style="flex-shrink:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-secondary">Mark Read</button>
+                        </form>
+                        {% endif %}
+                    </div>
                 </div>
                 {% endfor %}
                 </div>

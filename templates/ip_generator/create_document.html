@@ -18,6 +18,7 @@
             </div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('ip_create_document') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="row g-4">
                         <div class="col-12">
                             <label class="form-label">Document Title *</label>

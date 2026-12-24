@@ -59,6 +59,7 @@
             <div class="card-header"><h5><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Review Decision</h5></div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('registrar_review', doc_id=doc_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-4">
                         <label class="form-label">Comments</label>
                         <textarea class="form-control" name="comments" rows="3" placeholder="Add feedback or notes for the IP Generator…"></textarea>

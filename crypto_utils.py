@@ -1,5 +1,6 @@
 import os
 import base64
+import hashlib
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -152,3 +153,9 @@ def verify_signature(data, signature_b64, public_pem):
         return True
     except Exception:
         return False
+
+
+def hash_data_sha256(data):
+    """Return the hex SHA-256 digest for bytes or UTF-8 string data."""
+    payload = data if isinstance(data, bytes) else data.encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
