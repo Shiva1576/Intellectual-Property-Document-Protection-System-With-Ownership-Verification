@@ -3,9 +3,29 @@
 
 ---
 
+## Project Structure
+
+```
+Intellectual-Property-Document-Protection-System-With-Ownership-Verification/
+├── backend/                  # Backend Python application, crypto, DB, and encrypted uploads
+│   ├── app.py                # Main Flask application, routes, auth, CSRF, verification
+│   ├── database.py           # SQLite/SQLAlchemy models, hash chains, and key persistence
+│   ├── crypto_utils.py       # ECC, AES-GCM, ECDSA, and SHA-256 helpers
+│   ├── cert_utils.py         # PDF and JSON ownership certificate generators
+│   └── uploads/              # Encrypted uploaded files (gitignored)
+├── frontend/                 # Frontend templates and static assets
+│   ├── static/css/style.css  # Application styles
+│   └── templates/            # Jinja2 HTML templates for all roles and public portal
+├── tests/                    # Unit and integration tests
+├── requirements.txt          # Python dependencies
+└── README.md
+```
+
+---
+
 ## Features
 
-- **SQLite / SQLAlchemy Persistence:** Thread- and multi-worker-safe relational database (`data/ip_system.db` in WAL mode) with encrypted ECC private keys at rest (`PBKDF2-SHA256` + `AES-GCM`).
+- **SQLite / SQLAlchemy Persistence:** Thread- and multi-worker-safe relational database (`backend/data/ip_system.db` in WAL mode) with encrypted ECC private keys at rest (`PBKDF2-SHA256` + `AES-GCM`).
 - **Cryptographic Proof & Verification:**
   - **Public Verification Portal (`/verify`):** Unauthenticated lookup by `registration_number` or uploaded file SHA-256 digest.
   - **Downloadable Certificates (`/certificate/<id>/pdf` & `/json`):** Signed PDF certificates and JSON proof bundles.
@@ -21,27 +41,16 @@
 
 ---
 
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| Backend | Python, Flask, Flask-WTF, SQLAlchemy (SQLite WAL) |
-| Cryptography | ECC (`SECP256R1` ECDH / ECDSA), AES-GCM (`cryptography`), SHA-256 |
-| Certificates | ReportLab (`reportlab`) |
-| Frontend | HTML, CSS, Bootstrap 5, Jinja2 |
-
----
-
 ## Installation & Setup
 
 ```bash
 git clone https://github.com/Shiva1576/Intellectual-Property-Document-Protection-System-With-Ownership-Verification.git
 cd Intellectual-Property-Document-Protection-System-With-Ownership-Verification
 pip install -r requirements.txt
-python app.py
+python backend/app.py
 ```
 
-By default the app runs at `http://127.0.0.1:5000` with `debug=False`. Set `FLASK_DEBUG=true` for local debugging, and set `SESSION_SECRET` and `SYSTEM_KEY_SECRET` in production. Multi-worker Gunicorn is supported (`gunicorn -w 4 app:app`).
+By default the app runs at `http://127.0.0.1:5000` with `debug=False`. Set `FLASK_DEBUG=true` for local debugging, and set `SESSION_SECRET` and `SYSTEM_KEY_SECRET` in production. Multi-worker Gunicorn is supported (`gunicorn -w 4 backend.app:app`).
 
 ### Run Tests
 

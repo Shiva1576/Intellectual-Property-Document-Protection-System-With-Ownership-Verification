@@ -2,5 +2,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 data/
+backend/data/
+backend/uploads/enc_*
 static/uploads/enc_*
 .env

@@ -8,12 +8,20 @@ import threading
 from sqlalchemy import Boolean, Column, Integer, String, Text, create_engine, event, or_
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-from crypto_utils import (
-    decrypt_private_key,
-    encrypt_private_key,
-    generate_ecc_keypair,
-    hash_data_sha256,
-)
+if __package__:
+    from .crypto_utils import (
+        decrypt_private_key,
+        encrypt_private_key,
+        generate_ecc_keypair,
+        hash_data_sha256,
+    )
+else:
+    from crypto_utils import (
+        decrypt_private_key,
+        encrypt_private_key,
+        generate_ecc_keypair,
+        hash_data_sha256,
+    )
 
 _db_lock = threading.RLock()
 Base = declarative_base()
@@ -164,7 +172,8 @@ class ActivityLogModel(Base):
     timestamp = Column(String(64), nullable=False)
 
 
-DB_PATH = os.environ.get('IP_DATA_DIR', 'data')
+_DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+DB_PATH = os.environ.get('IP_DATA_DIR') or _DEFAULT_DATA_DIR
 SYSTEM_KEYS_FILE = None
 _engine = None
 _SessionLocal = None
@@ -227,7 +236,7 @@ def configure_db(db_path=None):
         if _engine is not None:
             _engine.dispose()
             _engine = None
-        DB_PATH = db_path or os.environ.get('IP_DATA_DIR', 'data')
+        DB_PATH = db_path or os.environ.get('IP_DATA_DIR') or _DEFAULT_DATA_DIR
         os.makedirs(DB_PATH, exist_ok=True)
         SYSTEM_KEYS_FILE = os.path.join(DB_PATH, 'system_keys.json')
         db_file = os.path.join(DB_PATH, 'ip_system.db')

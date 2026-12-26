@@ -6,9 +6,8 @@ import tempfile
 import threading
 import unittest
 
-import crypto_utils
-import database
-from app import app
+from backend import crypto_utils, database
+from backend.app import app
 
 
 def extract_csrf_token(html_bytes: bytes) -> str:
